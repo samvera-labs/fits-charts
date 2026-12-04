@@ -3,6 +3,16 @@ entries:
   fits:
   - apiVersion: v2
     appVersion: 1.6.0
+    created: "2026-12-04T14:14:35.004216+01:00"
+    description: File Information Tool Set (FITS)
+    digest: 9827eb7c26e1ceeeaed4237c48f2d9d7c3d933073d8389982baa6dca9cc0c9f7
+    name: fits
+    type: application
+    urls:
+    - https://samvera-labs.github.io/fits-charts/fits-0.5.0.tgz
+    version: 0.5.0
+  - apiVersion: v2
+    appVersion: 1.6.0
     created: "2025-03-10T06:53:22.454143329-07:00"
     description: File Information Tool Set (FITS)
     digest: 1b4ca30b2b67812b8ba0ca04f756310148f69c68084a419d843fcb99a96dea89
@@ -41,4 +51,4 @@ entries:
     urls:
     - https://samvera-labs.github.io/fits-charts/fits-0.1.0.tgz
     version: 0.1.0
-generated: "2025-03-10T06:53:22.451174212-07:00"
+generated: "2026-12-04T14:14:35.003583+01:00"

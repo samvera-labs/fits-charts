@@ -4,6 +4,27 @@
 
 replicaCount: 1
 
+# Omits `replicas` so upgrades don't reset a count owned by an external autoscaler (e.g. KEDA).
+# The first upgrade after enabling drops the Deployment to 1 replica.
+externallyScaled: false
+
+# Built-in HorizontalPodAutoscaler; also omits `replicas`.
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 80
+  # Absolute per-pod CPU target (e.g. 500m); used instead of targetCPUUtilizationPercentage when set.
+  targetCPUAverageValue: ""
+  # targetMemoryUtilizationPercentage: 80
+  # autoscaling/v2 `behavior`, e.g. {scaleDown: {stabilizationWindowSeconds: 600}}
+  behavior: {}
+
+# Recreate takes every FITS pod down during an upgrade; RollingUpdate avoids that unless
+# extraVolumes mount a ReadWriteOnce claim.
+strategy:
+  type: Recreate
+
 image:
   repository: ghcr.io/samvera/fitsservlet
   pullPolicy: IfNotPresent
@@ -22,13 +43,44 @@ serviceAccount:
   # If not set and create is true, a name is generated using the fullname template
   name: ""
 
+# Deprecated: sets startupProbe.initialDelaySeconds (or liveness/readiness when startupProbe is null).
 healthCheck: {}
+
+# Probes hit Tomcat's static index page, which stays fast while FITS is busy; /fits/version
+# borrows from the FITS object pool and blocks when every pooled instance is characterising.
+# JVM/Tomcat startup takes ~15s on a full core and ~90s at 250m; startupProbe allows 5 minutes.
+# Set a probe to null to remove it.
+startupProbe:
+  httpGet:
+    path: /fits/
+    port: http
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 60
+
+# Only restarts a pod that has stopped answering HTTP for ~2 minutes; CPU throttling or GC
+# pauses during large files shouldn't kill in-flight characterisation.
+livenessProbe:
+  httpGet:
+    path: /fits/
+    port: http
+  periodSeconds: 20
+  timeoutSeconds: 5
+  failureThreshold: 6
+
+readinessProbe:
+  httpGet:
+    path: /fits/
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
 
 podAnnotations: {}
 
-podSecurityContext: {}   
+podSecurityContext: {}
 
-securityContext: {}   
+securityContext: {}
 
 servicePort: 8080
 
@@ -38,10 +90,10 @@ service:
 
 ingress:
   enabled: false
-  annotations: {}     
+  annotations: {}
   hosts:
     - host: fits.local
-      paths: [ '/' ]
+      paths: ['/']
   tls: []
   #  - secretName: fits-tls
   #    hosts:
@@ -78,4 +130,5 @@ tolerations: []
 
 affinity: {}
 
-additional_java_options:
+# Passed to the JVM as JAVA_OPTS, e.g. "-XX:MaxRAMPercentage=60" (the JVM default heap is 25% of the memory limit).
+additional_java_options: ""
