@@ -5,12 +5,16 @@ metadata:
   labels:
     {{- include "fits.labels" . | nindent 4 }}
 spec:
-  replicas: 1
+{{- if not (or .Values.autoscaling.enabled .Values.externallyScaled) }}
+  replicas: {{ .Values.replicaCount }}
+{{- end }}
   selector:
     matchLabels:
       {{- include "fits.selectorLabels" . | nindent 6 }}
+  {{- with .Values.strategy }}
   strategy:
-    type: Recreate
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   template:
     metadata:
     {{- with .Values.podAnnotations }}
@@ -38,16 +42,27 @@ spec:
             - name: http
               containerPort: 8080
               protocol: TCP
+          {{- with .Values.additional_java_options }}
+          env:
+            - name: JAVA_OPTS
+              value: {{ . | quote }}
+          {{- end }}
+          {{- $initialDelay := .Values.healthCheck.initialDelay }}
+          {{- with .Values.startupProbe }}
+          startupProbe:
+            {{- include "fits.probe" (dict "probe" . "initialDelay" $initialDelay) | nindent 12 }}
+          {{- end }}
+          {{- if .Values.startupProbe }}
+          {{- $initialDelay = 0 }}
+          {{- end }}
+          {{- with .Values.livenessProbe }}
           livenessProbe:
-            httpGet:
-              path: /fits
-              port: http
-            initialDelaySeconds: {{ default 15 .Values.healthCheck.initialDelay }}
+            {{- include "fits.probe" (dict "probe" . "initialDelay" $initialDelay) | nindent 12 }}
+          {{- end }}
+          {{- with .Values.readinessProbe }}
           readinessProbe:
-            httpGet:
-              path: /fits
-              port: http
-            initialDelaySeconds: {{ default 15 .Values.healthCheck.initialDelay }}
+            {{- include "fits.probe" (dict "probe" . "initialDelay" $initialDelay) | nindent 12 }}
+          {{- end }}
           {{- with .Values.extraVolumeMounts }}
           volumeMounts:
             {{- toYaml . | nindent 12 }}

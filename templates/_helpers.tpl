@@ -68,3 +68,14 @@ Return any addtional options to the JVM
 {{- define "fits.additional_java_options" }}
 {{- default " " .Values.additional_java_options }}
 {{- end }}
+
+{{/*
+Render a probe, applying the deprecated healthCheck.initialDelay unless the probe sets its own.
+*/}}
+{{- define "fits.probe" }}
+{{- $probe := deepCopy .probe }}
+{{- if and .initialDelay (not (hasKey $probe "initialDelaySeconds")) }}
+{{- $_ := set $probe "initialDelaySeconds" .initialDelay }}
+{{- end }}
+{{- toYaml $probe }}
+{{- end }}
